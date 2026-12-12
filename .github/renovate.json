@@ -11,6 +11,17 @@
     "schedule": ["at any time"],
     "labels": ["security"]
   },
+  "customManagers": [
+    {
+      "description": "Versions pinned in Dockerfiles via '# renovate:' comments (DXVK); tags are v-prefixed, the ARG is bare",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)Dockerfile$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nARG [A-Z_]+_VERSION=(?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    }
+  ],
   "packageRules": [
     {
       "description": "Match pnpm minimumReleaseAge (pnpm >=11 default: 1440 min); otherwise pnpm rejects the lockfile Renovate wrote",
@@ -52,18 +63,18 @@
       "groupName": "toolchain & images"
     },
     {
-      "description": "Go is pinned in server/mise.toml, the go.mod directive and the golang base image; bump them in one PR",
-      "matchPackageNames": ["go", "golang"],
+      "description": "Go is pinned in server/mise.toml, the go.mod directive and the golang base image; bump them in one PR. matchDepNames, not matchPackageNames: mise's go resolves to packageName golang/go, so it slipped out of this group",
+      "matchDepNames": ["go", "golang"],
       "groupName": "go toolchain"
     },
     {
       "description": "Node is pinned in */mise.toml and the activity base image; bump them in one PR",
-      "matchPackageNames": ["node"],
+      "matchDepNames": ["node"],
       "groupName": "node"
     },
     {
-      "description": "pnpm is pinned in */mise.toml and package.json packageManager (corepack in the Dockerfile uses that one); bump them in one PR",
-      "matchPackageNames": ["pnpm"],
+      "description": "pnpm is pinned in */mise.toml and package.json packageManager (the activity Dockerfile installs that one); bump them in one PR",
+      "matchDepNames": ["pnpm"],
       "groupName": "pnpm"
     }
   ]
