@@ -2,6 +2,8 @@
 FROM node:26.15.0-alpine AS build
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
+# Pinned by package.json packageManager (Node 25+ ships no corepack).
+# hadolint ignore=DL3016
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
 COPY . .

@@ -3,3 +3,6 @@
 bin
 data
 *.log
+.git
+Dockerfile
+.dockerignore
