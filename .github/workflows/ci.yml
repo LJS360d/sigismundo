@@ -1,0 +1,113 @@
+# PRs and pushes to master
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      server: ${{ steps.filter.outputs.server }}
+      activity: ${{ steps.filter.outputs.activity }}
+      relay: ${{ steps.filter.outputs.relay }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            server:
+              - 'server/**'
+              - '.github/workflows/ci.yml'
+            activity:
+              - 'activity/**'
+              - '.github/workflows/ci.yml'
+            relay:
+              - 'relay/**'
+              - '.github/workflows/ci.yml'
+            docker:
+              - '*/Dockerfile'
+              - '.github/workflows/ci.yml'
+
+  hadolint:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    container: hadolint/hadolint:v2.16.1-debian
+    steps:
+      - uses: actions/checkout@v7
+      - run: hadolint server/Dockerfile activity/Dockerfile
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: server
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ hashFiles('server/go.sum') }}
+          restore-keys: go-
+      - run: go vet ./...
+      - run: make build
+      - run: make test
+
+  activity:
+    needs: changes
+    if: needs.changes.outputs.activity == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: activity
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: activity
+      - id: pnpm
+        run: echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-activity-${{ hashFiles('activity/pnpm-lock.yaml') }}
+          restore-keys: pnpm-activity-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  relay:
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: relay
+      - id: pnpm
+        run: echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-relay-${{ hashFiles('relay/pnpm-lock.yaml') }}
+          restore-keys: pnpm-relay-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
