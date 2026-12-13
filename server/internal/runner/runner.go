@@ -82,11 +82,11 @@ func Start(entry catalog.Entry, status func(string)) (*Run, error) {
 	if os.Getenv("WINEDEBUG") == "" {
 		r.env = append(r.env, "WINEDEBUG=-all")
 	}
-	// Rendering past the stream rate only burns CPU (or GPU).
-	if os.Getenv("DXVK_FRAME_RATE") == "" {
-		r.env = append(r.env, "DXVK_FRAME_RATE="+strconv.Itoa(config.FPS))
+	g := DetectGPU()
+	if os.Getenv("DXVK_CONFIG") == "" {
+		r.env = append(r.env, "DXVK_CONFIG="+dxvkConfig(config.FPS, g.Render))
 	}
-	r.env = append(r.env, DetectGPU().Env...)
+	r.env = append(r.env, g.Env...)
 	if !config.HostAudio {
 		r.env = append(r.env, "XDG_RUNTIME_DIR="+runtime, "PULSE_SERVER=unix:"+pulse)
 	}
@@ -411,6 +411,23 @@ func waitPath(p string, timeout time.Duration) error {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("%s did not appear within %s", p, timeout)
+}
+
+// dxvkConfig holds the DXVK options for a session, as DXVK_CONFIG takes
+// them: one variable, options separated by ';'.
+func dxvkConfig(fps int, render bool) string {
+	// Rendering past the stream rate only burns CPU (or GPU).
+	opts := []string{"dxvk.maxFrameRate = " + strconv.Itoa(fps)}
+	if render {
+		// The sw WSI path (gpu.go) never completes present ids (Mesa only
+		// does on DRI3), yet hardware drivers still offer
+		// VK_KHR_present_wait, so DXVK's wait on vsync'd (FIFO) presents
+		// never returns and the game freezes. Sync interval 0 keeps DXVK on
+		// immediate presents, which it doesn't wait on; the frame cap still
+		// paces frames.
+		opts = append(opts, "dxgi.syncInterval = 0")
+	}
+	return strings.Join(opts, "; ")
 }
 
 // installDXVK copies DXVK's DLLs into the prefix each launch, so an image

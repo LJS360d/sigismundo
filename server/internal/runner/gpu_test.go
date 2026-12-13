@@ -32,3 +32,19 @@ func TestEncodersJoinable(t *testing.T) {
 		}
 	}
 }
+
+// DXVK 3 dropped DXVK_FRAME_RATE, so the cap must reach DXVK through
+// DXVK_CONFIG, alongside the sync interval the GPU path needs.
+func TestDXVKConfig(t *testing.T) {
+	for _, tc := range []struct {
+		render bool
+		want   string
+	}{
+		{false, "dxvk.maxFrameRate = 30"},
+		{true, "dxvk.maxFrameRate = 30; dxgi.syncInterval = 0"},
+	} {
+		if got := dxvkConfig(30, tc.render); got != tc.want {
+			t.Errorf("render=%v: got %q, want %q", tc.render, got, tc.want)
+		}
+	}
+}

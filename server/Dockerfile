@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM golang:1.27-trixie AS dxvk
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # renovate: datasource=github-releases depName=doitsujin/dxvk
-ARG DXVK_VERSION=2.7.1
+ARG DXVK_VERSION=3.2.1
 RUN mkdir /dxvk && curl -fsSL https://github.com/doitsujin/dxvk/releases/download/v$DXVK_VERSION/dxvk-$DXVK_VERSION.tar.gz \
     | tar -xz -C /dxvk --strip-components=2 dxvk-$DXVK_VERSION/x64/d3d11.dll dxvk-$DXVK_VERSION/x64/dxgi.dll
 
