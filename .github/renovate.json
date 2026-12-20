@@ -9,7 +9,10 @@
   "postUpdateOptions": ["gomodTidy", "pnpmDedupe"],
   "vulnerabilityAlerts": {
     "schedule": ["at any time"],
-    "labels": ["security"]
+    "labels": ["security"],
+    "automerge": true,
+    "automergeType": "branch",
+    "minimumReleaseAge": null
   },
   "customManagers": [
     {
@@ -76,6 +79,22 @@
       "description": "pnpm is pinned in */mise.toml and package.json packageManager (the activity Dockerfile installs that one); bump them in one PR",
       "matchDepNames": ["pnpm"],
       "groupName": "pnpm"
+    },
+    {
+      "description": "Automerge non-major updates once CI (incl. the image smoke session) is green on the renovate/** branch (no PR); a failing check opens a regular PR. Releases are tag-gated, so master may move freely. The Discord SDK always gets human review",
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "matchPackageNames": ["!@discord/embedded-app-sdk"],
+      "automerge": true,
+      "automergeType": "branch",
+      "minimumReleaseAge": "1 day"
+    },
+    {
+      "description": "Actions majors too: CI runs them itself (release.yml's only on tags, where a breakage costs a re-tag, never master)",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["major"],
+      "automerge": true,
+      "automergeType": "branch",
+      "minimumReleaseAge": "1 day"
     }
   ]
 }
