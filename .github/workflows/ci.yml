@@ -166,10 +166,13 @@ jobs:
       # A whole session (Wine's notepad from the example catalog) through nginx's proxy and WebSocket
       - name: Smoke test
         run: |
-          touch server/.env
+          printf 'GO_ENV=development\nWINEDEBUG=err+all,fixme-all\n' > server/.env
           mkdir -p games server/data && chmod 777 server/data
           cp server/catalog.example.yaml games/catalog.yaml
           SIGISMUNDO_MODE=local docker compose up -d --no-build
           docker compose exec sigismundo sigismundo smoke http://activity
       - if: failure()
-        run: docker compose logs
+        run: |
+          docker compose logs
+          echo "--- processes in the server container"
+          docker compose exec -T sigismundo sh -c 'for p in /proc/[0-9]*; do echo "${p#/proc/} $(tr "\0" " " < "$p/cmdline")"; done' || true
