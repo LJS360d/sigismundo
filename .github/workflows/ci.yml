@@ -169,6 +169,13 @@ jobs:
           printf 'GO_ENV=development\nWINEDEBUG=err+all,fixme-all\n' > server/.env
           mkdir -p games server/data && chmod 777 server/data
           cp server/catalog.example.yaml games/catalog.yaml
+          # Docker 29.4.2 (the runner's) shipped a seccomp profile returning ENOSYS for
+          # socketcall, which kills every 32-bit Wine process; reverted in 29.4.3
+          # (moby/profiles 3c283243). Drop this once the runner moves on.
+          if [ "$(docker version -f '{{.Server.Version}}')" = 29.4.2 ]; then
+            printf 'services:\n  sigismundo:\n    security_opt: [seccomp=unconfined]\n' > compose.ci.yml
+            export COMPOSE_FILE=docker-compose.yml:compose.ci.yml
+          fi
           SIGISMUNDO_MODE=local docker compose up -d --no-build
           docker compose exec sigismundo sigismundo smoke http://activity
       - if: failure()

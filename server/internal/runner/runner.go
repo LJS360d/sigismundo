@@ -135,7 +135,11 @@ func Start(entry catalog.Entry, status func(string)) (*Run, error) {
 		if err != nil {
 			return nil, err
 		}
-		<-boot.exited
+		select {
+		case <-boot.exited:
+		case <-time.After(3 * time.Minute):
+			return nil, errors.New("wineboot: no exit after 3 minutes")
+		}
 		if boot.err != nil {
 			return nil, fmt.Errorf("wineboot: %w", boot.err)
 		}
@@ -345,27 +349,33 @@ func (p *proc) kill() {
 }
 
 // spawn starts bin in its own process group, logging its stderr (and its
-// stdout unless one is given).
+// stdout unless one is given). Exit is tracked apart from the log pipe:
+// daemons it forks (wineserver) inherit the pipe and keep it open.
 func (r *Run) spawn(name, dir string, stdout *os.File, bin string, args ...string) (*proc, error) {
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
 	cmd.Env = r.env
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	stderr, err := cmd.StderrPipe()
+	pr, pw, err := os.Pipe()
 	if err != nil {
 		return nil, err
 	}
+	cmd.Stderr, cmd.Stdout = pw, pw
 	if stdout != nil {
 		cmd.Stdout = stdout
-	} else {
-		cmd.Stdout = cmd.Stderr
 	}
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	pw.Close()
+	if err != nil {
+		pr.Close()
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
+	go func() {
+		logLines(name, pr)
+		pr.Close()
+	}()
 	p := &proc{cmd: cmd, exited: make(chan struct{})}
 	go func() {
-		logLines(name, stderr)
 		p.err = cmd.Wait()
 		close(p.exited)
 	}()
