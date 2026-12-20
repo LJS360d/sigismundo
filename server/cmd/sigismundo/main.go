@@ -19,6 +19,12 @@ import (
 var Version string
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "smoke" {
+		if err := smoke(os.Args[2:]); err != nil {
+			logger.Fatalf("smoke: %v", err)
+		}
+		return
+	}
 	logger.Infof("Version: %s", Version)
 
 	// local: no Discord, anyone reaching the API can get a token for any user
